@@ -2,7 +2,11 @@
 
 import { useMemo, useState } from "react";
 import type { RikoNode, RikoTask, User } from "@/types/riko";
-import { areAllChildrenOk, flattenTreeWithPaths } from "@/utils/treeUtils";
+import {
+  areAllChildrenOk,
+  flattenTreeWithPaths,
+  resolveEffectiveDueDate,
+} from "@/utils/treeUtils";
 
 interface PerformerViewProps {
   currentTask: RikoTask;
@@ -99,9 +103,19 @@ export function PerformerView({
         }
         return 2;
       };
-      return getPriority(a.node) - getPriority(b.node);
+      const priorityDiff = getPriority(a.node) - getPriority(b.node);
+      if (priorityDiff !== 0) return priorityDiff;
+      const aDue = resolveEffectiveDueDate(a.path, currentTask.dueDate).dueDate;
+      const bDue = resolveEffectiveDueDate(b.path, currentTask.dueDate).dueDate;
+      return aDue.localeCompare(bDue);
     });
-  }, [showAllNodes, allFlattened, myAssignedFlattened, filterStatus]);
+  }, [
+    showAllNodes,
+    allFlattened,
+    myAssignedFlattened,
+    filterStatus,
+    currentTask.dueDate,
+  ]);
 
   const handleMemoChange = (nodeId: string, value: string) => {
     setMemoDrafts((prev) => ({ ...prev, [nodeId]: value }));
@@ -133,7 +147,7 @@ export function PerformerView({
       <div className="border border-gray-300 bg-gray-50 px-2 py-1.5 space-y-0.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold text-gray-900">{currentTask.title}</h2>
-          <span className="text-gray-600">期限: {currentTask.dueDate}</span>
+          <span className="text-gray-600">全体期限: {currentTask.dueDate}</span>
         </div>
         {currentTask.description && (
           <p className="text-gray-600">{currentTask.description}</p>
@@ -217,6 +231,10 @@ export function PerformerView({
               .map((id) => usersMap.get(id))
               .filter((u): u is User => Boolean(u));
             const memoDraft = memoDrafts[node.id] ?? "";
+            const effectiveDue = resolveEffectiveDueDate(
+              path,
+              currentTask.dueDate,
+            );
 
             return (
               <li
@@ -244,6 +262,20 @@ export function PerformerView({
                       ({assignedUsers.map((u) => u.name).join("・") || "未割当"}
                       )
                     </span>
+                    {effectiveDue.dueDate && (
+                      <span
+                        className={
+                          effectiveDue.isInherited
+                            ? "text-gray-500"
+                            : "font-bold text-gray-800"
+                        }
+                      >
+                        期限: {effectiveDue.dueDate}
+                        {effectiveDue.isInherited
+                          ? ` (${effectiveDue.sourceName}から継承)`
+                          : ""}
+                      </span>
+                    )}
                   </div>
 
                   {/* Status & Action */}

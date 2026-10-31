@@ -10,8 +10,10 @@ import {
   deleteNodeFromTree,
   findNodeById,
   flattenTreeWithPaths,
+  getAllCollapsibleNodeIds,
   getNodePath,
   getTreeStats,
+  resolveInheritedDueDate,
   updateNodeInTree,
 } from "@/utils/treeUtils";
 import { AdminView } from "./AdminView";
@@ -60,6 +62,7 @@ export function RikoApp() {
     type: NodeType;
   }>({ open: false, parentId: null, type: "member" });
   const [newNodeName, setNewNodeName] = useState<string>("");
+  const [newNodeDueDate, setNewNodeDueDate] = useState<string>("");
   const [newNodeAdditionalDesc, setNewNodeAdditionalDesc] =
     useState<string>("");
   const [newNodeAssignedIds, setNewNodeAssignedIds] = useState<string[]>([]);
@@ -113,6 +116,14 @@ export function RikoApp() {
     if (!currentTask || !selectedNodeId) return [];
     return getNodePath(currentTask.rootNodes, selectedNodeId) ?? [];
   }, [currentTask, selectedNodeId]);
+
+  const addNodeInheritedDue = useMemo(() => {
+    const parentPath =
+      currentTask && addNodeModal.parentId
+        ? (getNodePath(currentTask.rootNodes, addNodeModal.parentId) ?? [])
+        : [];
+    return resolveInheritedDueDate(parentPath, currentTask?.dueDate ?? "");
+  }, [currentTask, addNodeModal.parentId]);
 
   const stats = useMemo(
     () =>
@@ -269,6 +280,32 @@ export function RikoApp() {
     });
   };
 
+  const handleCollapseAll = () => {
+    if (!currentTask) return;
+    const allCollapsibleIds = getAllCollapsibleNodeIds(currentTask.rootNodes);
+    setCollapsedIds(new Set(allCollapsibleIds));
+  };
+
+  const handleSelectNode = (nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    if (currentTask) {
+      const path = getNodePath(currentTask.rootNodes, nodeId);
+      if (path && path.length > 1) {
+        setCollapsedIds((prev) => {
+          let changed = false;
+          const next = new Set(prev);
+          for (let i = 0; i < path.length - 1; i += 1) {
+            if (next.has(path[i].id)) {
+              next.delete(path[i].id);
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
+    }
+  };
+
   const handleApproveNode = (nodeId: string, actingUserId: string) => {
     const actingUser = usersMap.get(actingUserId);
     if (!actingUser) return;
@@ -313,12 +350,14 @@ export function RikoApp() {
     nodeId: string,
     name: string,
     additionalDescription: string,
+    dueDate?: string,
   ) => {
     updateCurrentTaskNodes((nodes) =>
       updateNodeInTree(nodes, nodeId, (node) => ({
         ...node,
         name,
         additionalDescription,
+        dueDate: dueDate || undefined,
       })),
     );
   };
@@ -392,6 +431,7 @@ export function RikoApp() {
   ) => {
     setAddNodeModal({ open: true, parentId, type: defaultType });
     setNewNodeName("");
+    setNewNodeDueDate("");
     setNewNodeAdditionalDesc("");
     setNewNodeAssignedIds([currentUserId]);
   };
@@ -404,6 +444,7 @@ export function RikoApp() {
       id: `node-${Date.now()}`,
       name: newNodeName.trim(),
       type: addNodeModal.type,
+      dueDate: newNodeDueDate || undefined,
       additionalDescription: newNodeAdditionalDesc.trim(),
       assignedUserIds: newNodeAssignedIds,
       approval: { isOk: false },
@@ -582,8 +623,9 @@ export function RikoApp() {
             selectedNode={selectedNode}
             breadcrumbPath={breadcrumbPath}
             collapsedIds={collapsedIds}
-            onSelectNode={setSelectedNodeId}
+            onSelectNode={handleSelectNode}
             onToggleCollapse={handleToggleCollapse}
+            onCollapseAll={handleCollapseAll}
             onExpandAll={() => setCollapsedIds(new Set())}
             onSaveTaskMeta={handleSaveTaskMeta}
             onUpdateNodeMeta={handleUpdateNodeMeta}
@@ -671,6 +713,20 @@ export function RikoApp() {
                 required
                 value={newNodeName}
                 onChange={(e) => setNewNodeName(e.target.value)}
+                className="w-full border border-gray-300 px-1.5 py-1 text-xs"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="new-node-due" className="block text-gray-600">
+                個別期限 (任意・未設定時は「{addNodeInheritedDue.sourceName}」の{" "}
+                {addNodeInheritedDue.dueDate} を継承)
+              </label>
+              <input
+                id="new-node-due"
+                type="date"
+                value={newNodeDueDate}
+                onChange={(e) => setNewNodeDueDate(e.target.value)}
                 className="w-full border border-gray-300 px-1.5 py-1 text-xs"
               />
             </div>

@@ -5,6 +5,7 @@ import { areAllChildrenOk } from "@/utils/treeUtils";
 
 interface TreeNodeItemProps {
   node: RikoNode;
+  inheritedDueDate: string;
   usersMap: Map<string, User>;
   selectedNodeId: string | null;
   currentUserId: string;
@@ -18,8 +19,10 @@ interface TreeNodeItemProps {
 
 export function TreeNodeItem({
   node,
+  inheritedDueDate,
   usersMap,
   selectedNodeId,
+  currentUserId,
   collapsedIds,
   onSelectNode,
   onToggleCollapse,
@@ -30,9 +33,12 @@ export function TreeNodeItem({
   const isSelected = selectedNodeId === node.id;
   const isCollapsed = collapsedIds.has(node.id);
   const isTeam = node.type === "team";
+  const hasChildren = node.children.length > 0;
   const childrenAllOk = areAllChildrenOk(node);
   const okChildrenCount = node.children.filter((c) => c.approval.isOk).length;
   const totalChildrenCount = node.children.length;
+  const effectiveDueDate = node.dueDate || inheritedDueDate;
+  const isInheritedDue = !node.dueDate;
 
   const assignedUsers = node.assignedUserIds
     .map((id) => usersMap.get(id))
@@ -55,17 +61,30 @@ export function TreeNodeItem({
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          {isTeam ? (
+          {hasChildren ? (
             <button
               type="button"
-              onClick={() => onToggleCollapse(node.id)}
-              aria-label={isCollapsed ? "展開" : "折りたたむ"}
-              className="w-4 text-center text-gray-600 hover:text-gray-900"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleCollapse(node.id);
+              }}
+              aria-label={
+                isCollapsed
+                  ? `${node.name}の配下を展開`
+                  : `${node.name}の配下を折りたたむ`
+              }
+              title={isCollapsed ? "展開する" : "折りたたむ"}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-gray-700 hover:bg-gray-200 hover:text-gray-900"
             >
-              {node.children.length === 0 ? "・" : isCollapsed ? "▶" : "▼"}
+              <span className="text-[10px] select-none font-bold">
+                {isCollapsed ? "▶" : "▼"}
+              </span>
             </button>
           ) : (
-            <span aria-hidden="true" className="w-4 text-center text-gray-400">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-gray-400"
+            >
               ・
             </span>
           )}
@@ -84,8 +103,26 @@ export function TreeNodeItem({
             <span className="text-gray-500 truncate">
               ({assignedUsers.map((u) => u.name).join("・") || "未割当"})
             </span>
+            {effectiveDueDate && (
+              <span
+                className={
+                  isInheritedDue ? "text-gray-500" : "font-bold text-gray-800"
+                }
+              >
+                期限:{effectiveDueDate}
+                {isInheritedDue ? "(継承)" : ""}
+              </span>
+            )}
             {node.memos.length > 0 && (
               <span className="text-gray-500">[メモ:{node.memos.length}]</span>
+            )}
+            {isCollapsed && hasChildren && (
+              <span
+                className="rounded border border-gray-300 bg-gray-100 px-1 py-0.2 text-[10px] text-gray-600"
+                title="配下の子要素が折りたたまれています"
+              >
+                +子{node.children.length}件 (折りたたみ中)
+              </span>
             )}
           </button>
         </div>
@@ -149,15 +186,16 @@ export function TreeNodeItem({
         </div>
       </div>
 
-      {isTeam && !isCollapsed && node.children.length > 0 && (
+      {hasChildren && !isCollapsed && (
         <ul className="mt-1 ml-3 space-y-1 border-l border-gray-300 pl-2">
           {node.children.map((child) => (
             <TreeNodeItem
               key={child.id}
               node={child}
+              inheritedDueDate={effectiveDueDate}
               usersMap={usersMap}
               selectedNodeId={selectedNodeId}
-              currentUserId=""
+              currentUserId={currentUserId}
               collapsedIds={collapsedIds}
               onSelectNode={onSelectNode}
               onToggleCollapse={onToggleCollapse}

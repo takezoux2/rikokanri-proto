@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from "react";
 import type { NodeType, RikoNode, User } from "@/types/riko";
-import { areAllChildrenOk } from "@/utils/treeUtils";
+import {
+  areAllChildrenOk,
+  resolveEffectiveDueDate,
+  resolveInheritedDueDate,
+} from "@/utils/treeUtils";
 
 interface NodeDetailPanelProps {
   node: RikoNode;
   breadcrumbPath: RikoNode[];
+  taskDueDate: string;
   users: User[];
   usersMap: Map<string, User>;
   currentUserId: string;
@@ -15,6 +20,7 @@ interface NodeDetailPanelProps {
     nodeId: string,
     name: string,
     additionalDescription: string,
+    dueDate?: string,
   ) => void;
   onApproveNode: (nodeId: string, actingUserId: string) => void;
   onUnapproveNode: (nodeId: string) => void;
@@ -33,6 +39,8 @@ interface NodeDetailPanelProps {
 
 export function NodeDetailPanel({
   node,
+  breadcrumbPath,
+  taskDueDate,
   users,
   usersMap,
   currentUserId,
@@ -49,6 +57,14 @@ export function NodeDetailPanel({
 }: NodeDetailPanelProps) {
   const isTeam = node.type === "team";
   const childrenAllOk = areAllChildrenOk(node);
+  const effectiveDue = resolveEffectiveDueDate(
+    breadcrumbPath.length > 0 ? breadcrumbPath : [node],
+    taskDueDate,
+  );
+  const inheritedDue = resolveInheritedDueDate(
+    breadcrumbPath.slice(0, -1),
+    taskDueDate,
+  );
 
   const assignedUsers = node.assignedUserIds
     .map((id) => usersMap.get(id))
@@ -67,6 +83,7 @@ export function NodeDetailPanel({
   const [memoContent, setMemoContent] = useState<string>("");
 
   const [editName, setEditName] = useState<string>(node.name);
+  const [editDueDate, setEditDueDate] = useState<string>(node.dueDate ?? "");
   const [editAdditionalDesc, setEditAdditionalDesc] = useState<string>(
     node.additionalDescription,
   );
@@ -79,6 +96,7 @@ export function NodeDetailPanel({
 
   useEffect(() => {
     setEditName(node.name);
+    setEditDueDate(node.dueDate ?? "");
     setEditAdditionalDesc(node.additionalDescription);
     const nextActing = node.assignedUserIds.includes(currentUserId)
       ? currentUserId
@@ -88,6 +106,7 @@ export function NodeDetailPanel({
     setMetaSavedToast(false);
   }, [
     node.name,
+    node.dueDate,
     node.additionalDescription,
     node.assignedUserIds,
     currentUserId,
@@ -96,7 +115,12 @@ export function NodeDetailPanel({
   const handleSaveMeta = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editName.trim()) return;
-    onUpdateNodeMeta(node.id, editName.trim(), editAdditionalDesc.trim());
+    onUpdateNodeMeta(
+      node.id,
+      editName.trim(),
+      editAdditionalDesc.trim(),
+      editDueDate || undefined,
+    );
     setMetaSavedToast(true);
     setTimeout(() => setMetaSavedToast(false), 1500);
   };
@@ -297,13 +321,13 @@ export function NodeDetailPanel({
         )}
       </div>
 
-      {/* Section 3: Node Name & Additional Description */}
+      {/* Section 3: Node Name, Due Date & Additional Description */}
       <form
         onSubmit={handleSaveMeta}
         className="space-y-1 border-t border-gray-200 pt-1.5"
       >
         <div className="flex items-center justify-between">
-          <span className="font-bold text-gray-900">名前・追加説明</span>
+          <span className="font-bold text-gray-900">名前・期限・追加説明</span>
           {metaSavedToast && <span className="text-gray-600">保存済</span>}
         </div>
         <input
@@ -314,6 +338,44 @@ export function NodeDetailPanel({
           onChange={(e) => setEditName(e.target.value)}
           className="w-full border border-gray-300 bg-white px-1.5 py-0.5"
         />
+        <div className="space-y-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-gray-600">
+            <label htmlFor="node-due-input">個別期限 (任意)</label>
+            <span>
+              現在の適用期限:{" "}
+              <strong>{effectiveDue.dueDate || "未設定"}</strong> (
+              {effectiveDue.isInherited
+                ? `${effectiveDue.sourceName}から継承`
+                : "個別設定"}
+              )
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <input
+              id="node-due-input"
+              type="date"
+              aria-label="ノード期限"
+              value={editDueDate}
+              onChange={(e) => setEditDueDate(e.target.value)}
+              className="flex-1 border border-gray-300 bg-white px-1.5 py-0.5"
+            />
+            {editDueDate && (
+              <button
+                type="button"
+                onClick={() => setEditDueDate("")}
+                className="border border-gray-300 bg-white px-1.5 py-0.5 text-gray-600 hover:bg-gray-100"
+              >
+                クリア(継承に戻す)
+              </button>
+            )}
+          </div>
+          {!editDueDate && (
+            <p className="text-[11px] text-gray-500">
+              未設定のため「{inheritedDue.sourceName}」の期限 (
+              {inheritedDue.dueDate}) を継承します
+            </p>
+          )}
+        </div>
         <textarea
           rows={2}
           aria-label="追加説明"

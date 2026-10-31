@@ -103,6 +103,7 @@ export const INITIAL_TASKS: RikoTask[] = [
             id: "node-dev-div",
             name: "開発本部",
             type: "team",
+            dueDate: "2026-11-10",
             additionalDescription:
               "AWS本番環境・GitHub Organizationの権限チェックを含みます。プロダクト開発部およびSRE担当の両方が完了次第、本部長または副責任者がOKにしてください。",
             assignedUserIds: ["u-suzuki", "u-takahashi"],
@@ -145,6 +146,7 @@ export const INITIAL_TASKS: RikoTask[] = [
                     id: "node-fe-member",
                     name: "フロントエンド担当メンバー",
                     type: "member",
+                    dueDate: "2026-11-05",
                     additionalDescription:
                       "Vercel / npm Organization / Figma の不要アカウント有無を確認し、担当者の誰か1人がOKにしてください。",
                     assignedUserIds: ["u-tanaka", "u-ito"],
@@ -260,6 +262,7 @@ export const INITIAL_TASKS: RikoTask[] = [
                 id: "node-fin-member",
                 name: "経理財務グループ担当",
                 type: "member",
+                dueDate: "2026-11-12",
                 additionalDescription:
                   "ネットバンキング承認用電子証明書の有効期限および保管状況を確認してください。",
                 assignedUserIds: ["u-yoshida", "u-kobayashi"],

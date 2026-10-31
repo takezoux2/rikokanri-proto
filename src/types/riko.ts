@@ -26,6 +26,8 @@ export interface RikoNode {
   id: string;
   name: string;
   type: NodeType;
+  /** ノード固有の期限（任意。未設定の場合は上位ノードまたは案件全体の期限を継承） */
+  dueDate?: string;
   /** ノードごとの追加説明 */
   additionalDescription: string;
   /**

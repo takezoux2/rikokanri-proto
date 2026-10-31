@@ -227,8 +227,59 @@ export function flattenTreeWithPaths(
   return result;
 }
 
+export interface EffectiveDueDate {
+  dueDate: string;
+  isInherited: boolean;
+  sourceName: string;
+}
+
 /**
- * 既存のツリー構造をテンプレートとして複製する（承認状態やメモはリセット）
+ * 親ノードのパス（ルートから親まで）と案件全体の期限から、継承される期限を計算する
+ */
+export function resolveInheritedDueDate(
+  ancestorPath: RikoNode[],
+  taskDueDate: string,
+): { dueDate: string; sourceName: string } {
+  for (let i = ancestorPath.length - 1; i >= 0; i -= 1) {
+    const ancestor = ancestorPath[i];
+    if (ancestor.dueDate) {
+      return {
+        dueDate: ancestor.dueDate,
+        sourceName: ancestor.name,
+      };
+    }
+  }
+  return {
+    dueDate: taskDueDate,
+    sourceName: "全体",
+  };
+}
+
+/**
+ * ルートから対象ノードまでのパスと案件全体の期限から、対象ノードの有効期限を計算する
+ */
+export function resolveEffectiveDueDate(
+  path: RikoNode[],
+  taskDueDate: string,
+): EffectiveDueDate {
+  const target = path[path.length - 1];
+  if (target?.dueDate) {
+    return {
+      dueDate: target.dueDate,
+      isInherited: false,
+      sourceName: target.name,
+    };
+  }
+  const inherited = resolveInheritedDueDate(path.slice(0, -1), taskDueDate);
+  return {
+    dueDate: inherited.dueDate,
+    isInherited: true,
+    sourceName: inherited.sourceName,
+  };
+}
+
+/**
+ * 既存のツリー構造をテンプレートとして複製する（承認状態やメモ、個別期限はリセット）
  */
 export function cloneTreeStructure(
   nodes: RikoNode[],
@@ -253,4 +304,21 @@ export function cloneTreeStructure(
     });
 
   return cloneList(nodes);
+}
+
+/**
+ * 子要素を持つすべてのノードのIDを収集する（全折りたたみ用）
+ */
+export function getAllCollapsibleNodeIds(nodes: RikoNode[]): string[] {
+  const ids: string[] = [];
+  const traverse = (list: RikoNode[]) => {
+    for (const node of list) {
+      if (node.children.length > 0) {
+        ids.push(node.id);
+        traverse(node.children);
+      }
+    }
+  };
+  traverse(nodes);
+  return ids;
 }

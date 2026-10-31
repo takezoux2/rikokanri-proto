@@ -17,12 +17,14 @@ interface AdminViewProps {
   collapsedIds: Set<string>;
   onSelectNode: (nodeId: string) => void;
   onToggleCollapse: (nodeId: string) => void;
+  onCollapseAll: () => void;
   onExpandAll: () => void;
   onSaveTaskMeta: (title: string, description: string, dueDate: string) => void;
   onUpdateNodeMeta: (
     nodeId: string,
     name: string,
     additionalDescription: string,
+    dueDate?: string,
   ) => void;
   onApproveNode: (nodeId: string, actingUserId: string) => void;
   onQuickApprove: (node: RikoNode) => void;
@@ -51,6 +53,7 @@ export function AdminView({
   collapsedIds,
   onSelectNode,
   onToggleCollapse,
+  onCollapseAll,
   onExpandAll,
   onSaveTaskMeta,
   onUpdateNodeMeta,
@@ -104,7 +107,7 @@ export function AdminView({
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-bold text-gray-900">{currentTask.title}</h2>
                 <span className="text-gray-600">
-                  期限: {currentTask.dueDate}
+                  全体期限: {currentTask.dueDate}
                 </span>
                 <span className="text-gray-600">
                   進捗: {stats.okNodes}/{stats.totalNodes} ({progressPercent}%)
@@ -143,7 +146,7 @@ export function AdminView({
               </div>
               <div>
                 <label htmlFor="task-due-input" className="block text-gray-600">
-                  期限
+                  全体期限
                 </label>
                 <input
                   id="task-due-input"
@@ -193,12 +196,28 @@ export function AdminView({
           className="lg:col-span-7 border border-gray-300 bg-white p-2 space-y-1.5"
         >
           <div className="flex items-center justify-between border-b border-gray-200 pb-1">
-            <span className="font-bold text-gray-900">ツリー</span>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-gray-900">ツリー</span>
+              {collapsedIds.size > 0 && (
+                <span className="text-[11px] text-gray-500">
+                  ({collapsedIds.size}件折りたたみ中)
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={onCollapseAll}
+                className="border border-gray-300 bg-white px-1.5 py-0.5 hover:bg-gray-100"
+                title="子ノードを持つすべての階層を折りたたむ"
+              >
+                全折りたたみ
+              </button>
               <button
                 type="button"
                 onClick={onExpandAll}
                 className="border border-gray-300 bg-white px-1.5 py-0.5 hover:bg-gray-100"
+                title="すべての階層を展開する"
               >
                 全展開
               </button>
@@ -222,6 +241,7 @@ export function AdminView({
                 <TreeNodeItem
                   key={rootNode.id}
                   node={rootNode}
+                  inheritedDueDate={currentTask.dueDate}
                   usersMap={usersMap}
                   selectedNodeId={selectedNodeId}
                   currentUserId={currentUserId}
@@ -243,6 +263,7 @@ export function AdminView({
             <NodeDetailPanel
               node={selectedNode}
               breadcrumbPath={breadcrumbPath}
+              taskDueDate={currentTask.dueDate}
               users={users}
               usersMap={usersMap}
               currentUserId={currentUserId}
