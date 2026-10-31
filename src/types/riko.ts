@@ -49,4 +49,3 @@ export interface RikoTask {
   createdAt: string;
   rootNodes: RikoNode[];
 }
-

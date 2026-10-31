@@ -200,6 +200,33 @@ export function getTreeStats(nodes: RikoNode[]): {
   };
 }
 
+export interface FlattenedNode {
+  node: RikoNode;
+  path: RikoNode[];
+  depth: number;
+}
+
+/**
+ * ツリー内の全ノードを階層パス付きでフラットな配列に変換する
+ */
+export function flattenTreeWithPaths(
+  nodes: RikoNode[],
+  parentPath: RikoNode[] = [],
+  depth = 0,
+): FlattenedNode[] {
+  const result: FlattenedNode[] = [];
+  for (const node of nodes) {
+    const currentPath = [...parentPath, node];
+    result.push({ node, path: currentPath, depth });
+    if (node.children.length > 0) {
+      result.push(
+        ...flattenTreeWithPaths(node.children, currentPath, depth + 1),
+      );
+    }
+  }
+  return result;
+}
+
 /**
  * 既存のツリー構造をテンプレートとして複製する（承認状態やメモはリセット）
  */
@@ -227,4 +254,3 @@ export function cloneTreeStructure(
 
   return cloneList(nodes);
 }
-

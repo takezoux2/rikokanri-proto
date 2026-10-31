@@ -396,4 +396,3 @@ export const INITIAL_TASKS: RikoTask[] = [
     ],
   },
 ];
-
