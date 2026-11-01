@@ -98,40 +98,42 @@ export function AdminView({
   };
 
   return (
-    <div className="p-2 space-y-2">
+    <div className="p-3 space-y-3">
       {/* Task Info & Edit Bar */}
-      <section className="border border-gray-300 bg-gray-50 px-2 py-1.5">
+      <section className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
         {!isEditingTask ? (
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-gray-900">{currentTask.title}</h2>
-                <span className="text-gray-600">
+                <h2 className="font-bold text-slate-900 text-sm">
+                  {currentTask.title}
+                </h2>
+                <span className="rounded bg-white border border-slate-200 px-2 py-0.5 text-slate-700">
                   全体期限: {currentTask.dueDate}
                 </span>
-                <span className="text-gray-600">
+                <span className="rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-900">
                   進捗: {stats.okNodes}/{stats.totalNodes} ({progressPercent}%)
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleStartEditTask}
-                className="border border-gray-300 bg-white px-2 py-0.5 hover:bg-gray-100"
+                className="rounded border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-900 hover:bg-indigo-100"
               >
                 案件編集
               </button>
             </div>
             {currentTask.description && (
-              <p className="text-gray-600">{currentTask.description}</p>
+              <p className="text-slate-600">{currentTask.description}</p>
             )}
           </div>
         ) : (
-          <form onSubmit={handleSubmitTaskMeta} className="space-y-1.5">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
+          <form onSubmit={handleSubmitTaskMeta} className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <div className="sm:col-span-3">
                 <label
                   htmlFor="task-title-input"
-                  className="block text-gray-600"
+                  className="block text-slate-600 font-medium"
                 >
                   タイトル
                 </label>
@@ -141,11 +143,14 @@ export function AdminView({
                   required
                   value={taskTitleDraft}
                   onChange={(e) => setTaskTitleDraft(e.target.value)}
-                  className="w-full border border-gray-300 bg-white px-1.5 py-0.5"
+                  className="w-full rounded border border-slate-300 bg-white px-2 py-1"
                 />
               </div>
               <div>
-                <label htmlFor="task-due-input" className="block text-gray-600">
+                <label
+                  htmlFor="task-due-input"
+                  className="block text-slate-600 font-medium"
+                >
                   全体期限
                 </label>
                 <input
@@ -153,12 +158,15 @@ export function AdminView({
                   type="date"
                   value={taskDueDraft}
                   onChange={(e) => setTaskDueDraft(e.target.value)}
-                  className="w-full border border-gray-300 bg-white px-1.5 py-0.5"
+                  className="w-full rounded border border-slate-300 bg-white px-2 py-1"
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="task-desc-input" className="block text-gray-600">
+              <label
+                htmlFor="task-desc-input"
+                className="block text-slate-600 font-medium"
+              >
                 詳細説明
               </label>
               <textarea
@@ -166,20 +174,20 @@ export function AdminView({
                 rows={2}
                 value={taskDescDraft}
                 onChange={(e) => setTaskDescDraft(e.target.value)}
-                className="w-full border border-gray-300 bg-white px-1.5 py-0.5"
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1"
               />
             </div>
-            <div className="flex justify-end gap-1">
+            <div className="flex justify-end gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsEditingTask(false)}
-                className="border border-gray-300 bg-white px-2 py-0.5"
+                className="rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-100"
               >
                 キャンセル
               </button>
               <button
                 type="submit"
-                className="bg-gray-900 px-2 py-0.5 font-bold text-white"
+                className="rounded border border-indigo-300 bg-indigo-100 px-3 py-1 font-bold text-indigo-950 hover:bg-indigo-200"
               >
                 保存
               </button>
@@ -188,27 +196,38 @@ export function AdminView({
         )}
       </section>
 
-      {/* 2-Column Workspace: Tree View & Node Detail Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
+      {/* 2-Column Workspace: Left Tree View & Right Node Detail Panel */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
         {/* Left: Tree View */}
         <section
           aria-label="組織・履行ツリー構造"
-          className="lg:col-span-7 border border-gray-300 bg-white p-2 space-y-1.5"
+          className="md:col-span-7 rounded-lg border border-slate-200 bg-white p-2.5 space-y-2 shadow-2xs"
         >
-          <div className="flex items-center justify-between border-b border-gray-200 pb-1">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-gray-900">ツリー</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-900">ツリー</span>
               {collapsedIds.size > 0 && (
-                <span className="text-[11px] text-gray-500">
+                <span className="text-[11px] text-slate-500">
                   ({collapsedIds.size}件折りたたみ中)
                 </span>
               )}
+              {/* Color Legend for Admin */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] ml-1">
+                <span className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-100 px-1.5 py-0.2 text-rose-950 font-medium">
+                  <span className="h-2 w-2 rounded-full bg-rose-400" />
+                  期限超過
+                </span>
+                <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-100 px-1.5 py-0.2 text-emerald-950 font-medium">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  対応完了
+                </span>
+              </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={onCollapseAll}
-                className="border border-gray-300 bg-white px-1.5 py-0.5 hover:bg-gray-100"
+                className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700 hover:bg-slate-100"
                 title="子ノードを持つすべての階層を折りたたむ"
               >
                 全折りたたみ
@@ -216,7 +235,7 @@ export function AdminView({
               <button
                 type="button"
                 onClick={onExpandAll}
-                className="border border-gray-300 bg-white px-1.5 py-0.5 hover:bg-gray-100"
+                className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700 hover:bg-slate-100"
                 title="すべての階層を展開する"
               >
                 全展開
@@ -224,7 +243,7 @@ export function AdminView({
               <button
                 type="button"
                 onClick={() => onOpenAddChildModal(null, "team")}
-                className="border border-gray-300 bg-white px-1.5 py-0.5 hover:bg-gray-100"
+                className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-medium text-indigo-900 hover:bg-indigo-100"
               >
                 +ルート追加
               </button>
@@ -232,11 +251,11 @@ export function AdminView({
           </div>
 
           {currentTask.rootNodes.length === 0 ? (
-            <div className="p-3 text-center text-gray-500">
+            <div className="p-4 text-center text-slate-500">
               ノードがありません
             </div>
           ) : (
-            <ul className="space-y-1">
+            <ul className="space-y-1.5">
               {currentTask.rootNodes.map((rootNode) => (
                 <TreeNodeItem
                   key={rootNode.id}
@@ -246,6 +265,7 @@ export function AdminView({
                   selectedNodeId={selectedNodeId}
                   currentUserId={currentUserId}
                   collapsedIds={collapsedIds}
+                  mode="admin"
                   onSelectNode={onSelectNode}
                   onToggleCollapse={onToggleCollapse}
                   onQuickApprove={onQuickApprove}
@@ -258,7 +278,7 @@ export function AdminView({
         </section>
 
         {/* Right: Selected Node Detail Panel */}
-        <div className="lg:col-span-5">
+        <div className="md:col-span-5">
           {selectedNode ? (
             <NodeDetailPanel
               node={selectedNode}
@@ -280,8 +300,8 @@ export function AdminView({
               onDeleteNode={onDeleteNode}
             />
           ) : (
-            <aside className="border border-gray-300 bg-white p-3 text-gray-500">
-              ノードを選択してください
+            <aside className="rounded-lg border border-slate-200 bg-white p-4 text-slate-500">
+              左のツリーから要素をクリックすると、ここに詳細が表示されます
             </aside>
           )}
         </div>

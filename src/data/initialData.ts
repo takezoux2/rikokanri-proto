@@ -220,6 +220,29 @@ export const INITIAL_TASKS: RikoTask[] = [
                 ],
                 children: [],
               },
+              {
+                id: "node-vendor-audit",
+                name: "外部委託先アカウント棚卸し担当",
+                type: "member",
+                dueDate: "2026-10-30",
+                additionalDescription:
+                  "開発本部で契約中の業務委託・パートナー企業向けVPNおよびGitHub外部コラボレーター権限の棚卸しを実施してください。",
+                assignedUserIds: ["u-takahashi", "u-nakamura"],
+                approval: {
+                  isOk: false,
+                },
+                memos: [
+                  {
+                    id: "memo-vendor-1",
+                    authorId: "u-takahashi",
+                    authorName: "高橋 誠",
+                    content:
+                      "委託先1社のVPNアカウント利用状況の最終回答待ちのため、確認完了次第OKにします。",
+                    createdAt: "2026-10-30 18:10",
+                  },
+                ],
+                children: [],
+              },
             ],
           },
           {
@@ -262,7 +285,7 @@ export const INITIAL_TASKS: RikoTask[] = [
                 id: "node-fin-member",
                 name: "経理財務グループ担当",
                 type: "member",
-                dueDate: "2026-11-12",
+                dueDate: "2026-10-31",
                 additionalDescription:
                   "ネットバンキング承認用電子証明書の有効期限および保管状況を確認してください。",
                 assignedUserIds: ["u-yoshida", "u-kobayashi"],
@@ -343,6 +366,7 @@ export const INITIAL_TASKS: RikoTask[] = [
                 id: "node-c-be",
                 name: "バックエンド・SRE班",
                 type: "member",
+                dueDate: "2026-10-31",
                 additionalDescription:
                   "外部API連携時のデータ取扱規約セクションを重点確認してください。",
                 assignedUserIds: ["u-watanabe", "u-yamamoto", "u-nakamura"],

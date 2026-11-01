@@ -13,6 +13,7 @@ import {
   getAllCollapsibleNodeIds,
   getNodePath,
   getTreeStats,
+  getUnrelatedCollapsibleNodeIds,
   resolveInheritedDueDate,
   updateNodeInTree,
 } from "@/utils/treeUtils";
@@ -31,22 +32,53 @@ function formatNow(): string {
   return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
 }
 
+function getBestInitialNodeIdForUser(
+  nodes: RikoNode[],
+  userId: string,
+): string | null {
+  const flat = flattenTreeWithPaths(nodes);
+  const actionableNode = flat.find(
+    ({ node }) =>
+      node.assignedUserIds.includes(userId) &&
+      !node.approval.isOk &&
+      (node.type === "member" || areAllChildrenOk(node)),
+  );
+  if (actionableNode) return actionableNode.node.id;
+
+  const assignedNode = flat.find(({ node }) =>
+    node.assignedUserIds.includes(userId),
+  );
+  if (assignedNode) return assignedNode.node.id;
+
+  return nodes[0]?.id ?? null;
+}
+
 export function RikoApp() {
+  const initialUserId = INITIAL_USERS[2].id;
+  const initialTask = INITIAL_TASKS[0];
+
   const [activeTab, setActiveTab] = useState<ActiveTab>("performer");
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [tasks, setTasks] = useState<RikoTask[]>(INITIAL_TASKS);
-  const [selectedTaskId, setSelectedTaskId] = useState<string>(
-    INITIAL_TASKS[0].id,
+  const [selectedTaskId, setSelectedTaskId] = useState<string>(initialTask.id);
+  const [currentUserId, setCurrentUserId] = useState<string>(initialUserId);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(() =>
+    getBestInitialNodeIdForUser(initialTask.rootNodes, initialUserId),
   );
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
-    INITIAL_TASKS[0].rootNodes[0]?.children[0]?.children[0]?.id ??
-      INITIAL_TASKS[0].rootNodes[0]?.id ??
-      null,
+
+  // 対応者モードでは自分と関係ない要素を閉じた状態を初期値にする
+  const [performerCollapsedIds, setPerformerCollapsedIds] = useState<
+    Set<string>
+  >(
+    () =>
+      new Set(
+        getUnrelatedCollapsibleNodeIds(initialTask.rootNodes, initialUserId),
+      ),
   );
-  const [currentUserId, setCurrentUserId] = useState<string>(
-    INITIAL_USERS[2].id,
+  // 管理者モードの折りたたみ状態
+  const [adminCollapsedIds, setAdminCollapsedIds] = useState<Set<string>>(
+    new Set(),
   );
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
 
   const [showNewTaskModal, setShowNewTaskModal] = useState<boolean>(false);
   const [newTaskTitle, setNewTaskTitle] = useState<string>("");
@@ -206,10 +238,32 @@ export function RikoApp() {
   const handleSelectTask = (taskId: string) => {
     setSelectedTaskId(taskId);
     const target = tasks.find((t) => t.id === taskId);
-    if (target && target.rootNodes.length > 0) {
-      setSelectedNodeId(target.rootNodes[0].id);
+    if (target) {
+      setPerformerCollapsedIds(
+        new Set(
+          getUnrelatedCollapsibleNodeIds(target.rootNodes, currentUserId),
+        ),
+      );
+      setAdminCollapsedIds(new Set());
+      setSelectedNodeId(
+        getBestInitialNodeIdForUser(target.rootNodes, currentUserId),
+      );
     } else {
       setSelectedNodeId(null);
+    }
+  };
+
+  const handleChangeCurrentUser = (nextUserId: string) => {
+    setCurrentUserId(nextUserId);
+    if (currentTask) {
+      setPerformerCollapsedIds(
+        new Set(
+          getUnrelatedCollapsibleNodeIds(currentTask.rootNodes, nextUserId),
+        ),
+      );
+      setSelectedNodeId(
+        getBestInitialNodeIdForUser(currentTask.rootNodes, nextUserId),
+      );
     }
   };
 
@@ -262,14 +316,20 @@ export function RikoApp() {
 
     setTasks((prev) => [created, ...prev]);
     setSelectedTaskId(created.id);
-    setSelectedNodeId(created.rootNodes[0]?.id ?? null);
+    setPerformerCollapsedIds(
+      new Set(getUnrelatedCollapsibleNodeIds(created.rootNodes, currentUserId)),
+    );
+    setAdminCollapsedIds(new Set());
+    setSelectedNodeId(
+      getBestInitialNodeIdForUser(created.rootNodes, currentUserId),
+    );
     setNewTaskTitle("");
     setNewTaskDesc("");
     setShowNewTaskModal(false);
   };
 
-  const handleToggleCollapse = (nodeId: string) => {
-    setCollapsedIds((prev) => {
+  const handleTogglePerformerCollapse = (nodeId: string) => {
+    setPerformerCollapsedIds((prev) => {
       const next = new Set(prev);
       if (next.has(nodeId)) {
         next.delete(nodeId);
@@ -280,10 +340,39 @@ export function RikoApp() {
     });
   };
 
-  const handleCollapseAll = () => {
+  const handleToggleAdminCollapse = (nodeId: string) => {
+    setAdminCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) {
+        next.delete(nodeId);
+      } else {
+        next.add(nodeId);
+      }
+      return next;
+    });
+  };
+
+  const handleCollapseAllPerformer = () => {
     if (!currentTask) return;
-    const allCollapsibleIds = getAllCollapsibleNodeIds(currentTask.rootNodes);
-    setCollapsedIds(new Set(allCollapsibleIds));
+    setPerformerCollapsedIds(
+      new Set(getAllCollapsibleNodeIds(currentTask.rootNodes)),
+    );
+  };
+
+  const handleResetPerformerCollapseToRelated = () => {
+    if (!currentTask) return;
+    setPerformerCollapsedIds(
+      new Set(
+        getUnrelatedCollapsibleNodeIds(currentTask.rootNodes, currentUserId),
+      ),
+    );
+  };
+
+  const handleCollapseAllAdmin = () => {
+    if (!currentTask) return;
+    setAdminCollapsedIds(
+      new Set(getAllCollapsibleNodeIds(currentTask.rootNodes)),
+    );
   };
 
   const handleSelectNode = (nodeId: string) => {
@@ -291,7 +380,7 @@ export function RikoApp() {
     if (currentTask) {
       const path = getNodePath(currentTask.rootNodes, nodeId);
       if (path && path.length > 1) {
-        setCollapsedIds((prev) => {
+        const expandAncestors = (prev: Set<string>) => {
           let changed = false;
           const next = new Set(prev);
           for (let i = 0; i < path.length - 1; i += 1) {
@@ -301,7 +390,9 @@ export function RikoApp() {
             }
           }
           return changed ? next : prev;
-        });
+        };
+        setPerformerCollapsedIds(expandAncestors);
+        setAdminCollapsedIds(expandAncestors);
       }
     }
   };
@@ -392,7 +483,7 @@ export function RikoApp() {
       id: `u-${Date.now()}`,
       name,
       department,
-      avatarColor: "bg-gray-700",
+      avatarColor: "bg-indigo-500",
     };
     setUsers((prev) => [...prev, newUser]);
     handleAddUserToNode(nodeId, newUser.id);
@@ -459,7 +550,12 @@ export function RikoApp() {
       updateCurrentTaskNodes((nodes) =>
         addChildToNode(nodes, parentId, newNode),
       );
-      setCollapsedIds((prev) => {
+      setAdminCollapsedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(parentId);
+        return next;
+      });
+      setPerformerCollapsedIds((prev) => {
         const next = new Set(prev);
         next.delete(parentId);
         return next;
@@ -478,19 +574,19 @@ export function RikoApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-gray-900 text-xs">
-      {/* Compact Header */}
-      <header className="border-b border-gray-300 bg-gray-50 px-2 py-1">
+    <div className="min-h-screen flex flex-col bg-slate-50/40 text-slate-900 text-xs">
+      {/* Compact Pastel Header */}
+      <header className="border-b border-slate-200 bg-white px-3 py-1.5 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-gray-900">履行管理</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-bold text-indigo-950 text-sm">履行管理</span>
 
             {/* Role Tabs */}
             <div
               role="tablist"
               aria-label="画面モード切り替え"
               onKeyDown={handleTabKeyDown}
-              className="flex items-center border border-gray-300 bg-white"
+              className="flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5"
             >
               <button
                 ref={performerTabRef}
@@ -501,13 +597,13 @@ export function RikoApp() {
                 aria-controls="panel-performer"
                 tabIndex={activeTab === "performer" ? 0 : -1}
                 onClick={() => handleSwitchTab("performer", true)}
-                className={`px-2 py-0.5 text-xs ${
+                className={`rounded px-2.5 py-0.5 text-xs transition-colors ${
                   activeTab === "performer"
-                    ? "bg-gray-900 text-white font-bold"
-                    : "text-gray-700 hover:bg-gray-100"
+                    ? "bg-indigo-100 text-indigo-950 font-bold border border-indigo-300 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                担当者 ({myActionableCount})
+                対応者 ({myActionableCount})
               </button>
               <button
                 ref={adminTabRef}
@@ -518,10 +614,10 @@ export function RikoApp() {
                 aria-controls="panel-admin"
                 tabIndex={activeTab === "admin" ? 0 : -1}
                 onClick={() => handleSwitchTab("admin", true)}
-                className={`px-2 py-0.5 text-xs border-l border-gray-300 ${
+                className={`rounded px-2.5 py-0.5 text-xs transition-colors ${
                   activeTab === "admin"
-                    ? "bg-gray-900 text-white font-bold"
-                    : "text-gray-700 hover:bg-gray-100"
+                    ? "bg-indigo-100 text-indigo-950 font-bold border border-indigo-300 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 管理者 ({stats.okNodes}/{stats.totalNodes})
@@ -529,15 +625,15 @@ export function RikoApp() {
             </div>
 
             {/* Task Selector */}
-            <div className="flex items-center gap-1">
-              <label htmlFor="task-switcher" className="text-gray-600">
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="task-switcher" className="text-slate-600">
                 案件:
               </label>
               <select
                 id="task-switcher"
                 value={currentTask.id}
                 onChange={(e) => handleSelectTask(e.target.value)}
-                className="border border-gray-300 bg-white px-1.5 py-0.5 text-xs text-gray-900 focus:outline-none"
+                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
               >
                 {tasks.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -549,7 +645,7 @@ export function RikoApp() {
                 <button
                   type="button"
                   onClick={() => setShowNewTaskModal(true)}
-                  className="border border-gray-300 bg-white px-1.5 py-0.5 text-xs hover:bg-gray-100"
+                  className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-900 hover:bg-indigo-100"
                 >
                   +新規案件
                 </button>
@@ -558,15 +654,15 @@ export function RikoApp() {
           </div>
 
           {/* Current User Switcher */}
-          <div className="flex items-center gap-1">
-            <label htmlFor="current-user-switcher" className="text-gray-600">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="current-user-switcher" className="text-slate-600">
               ユーザー:
             </label>
             <select
               id="current-user-switcher"
               value={currentUserId}
-              onChange={(e) => setCurrentUserId(e.target.value)}
-              className="border border-gray-300 bg-white px-1.5 py-0.5 text-xs text-gray-900 focus:outline-none"
+              onChange={(e) => handleChangeCurrentUser(e.target.value)}
+              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
             >
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -596,7 +692,17 @@ export function RikoApp() {
             users={users}
             usersMap={usersMap}
             currentUserId={currentUserId}
+            selectedNodeId={selectedNodeId}
+            selectedNode={selectedNode}
+            breadcrumbPath={breadcrumbPath}
+            collapsedIds={performerCollapsedIds}
+            onSelectNode={handleSelectNode}
+            onToggleCollapse={handleTogglePerformerCollapse}
+            onCollapseAll={handleCollapseAllPerformer}
+            onExpandAll={() => setPerformerCollapsedIds(new Set())}
+            onResetCollapseToRelated={handleResetPerformerCollapseToRelated}
             onApproveNode={handleApproveNode}
+            onQuickApprove={handleQuickApprove}
             onUnapproveNode={handleUnapproveNode}
             onAddMemo={handleAddMemo}
             onDeleteMemo={handleDeleteMemo}
@@ -622,11 +728,11 @@ export function RikoApp() {
             selectedNodeId={selectedNodeId}
             selectedNode={selectedNode}
             breadcrumbPath={breadcrumbPath}
-            collapsedIds={collapsedIds}
+            collapsedIds={adminCollapsedIds}
             onSelectNode={handleSelectNode}
-            onToggleCollapse={handleToggleCollapse}
-            onCollapseAll={handleCollapseAll}
-            onExpandAll={() => setCollapsedIds(new Set())}
+            onToggleCollapse={handleToggleAdminCollapse}
+            onCollapseAll={handleCollapseAllAdmin}
+            onExpandAll={() => setAdminCollapsedIds(new Set())}
             onSaveTaskMeta={handleSaveTaskMeta}
             onUpdateNodeMeta={handleUpdateNodeMeta}
             onApproveNode={handleApproveNode}
@@ -654,10 +760,10 @@ export function RikoApp() {
           }))
         }
         {...({ closedby: "any" } as Record<string, string>)}
-        className="m-auto w-full max-w-md border border-gray-400 bg-white p-3 text-gray-900 text-xs backdrop:bg-black/30"
+        className="m-auto w-full max-w-md rounded-lg border border-slate-300 bg-white p-3 text-slate-900 text-xs backdrop:bg-black/30"
       >
         <div className="space-y-2">
-          <div className="flex items-center justify-between border-b border-gray-200 pb-1">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-1">
             <h2 id="add-node-modal-title" className="font-bold">
               {addNodeModal.parentId === null ? "ルート追加" : "子要素追加"}
             </h2>
@@ -670,7 +776,7 @@ export function RikoApp() {
                   type: "member",
                 })
               }
-              className="text-gray-500 hover:text-gray-900"
+              className="text-slate-500 hover:text-slate-900"
             >
               ✕
             </button>
@@ -678,7 +784,7 @@ export function RikoApp() {
 
           <form onSubmit={handleCreateNode} className="space-y-2">
             <div className="flex items-center gap-3">
-              <span className="text-gray-600">種別:</span>
+              <span className="text-slate-600">種別:</span>
               <label className="flex items-center gap-1 cursor-pointer">
                 <input
                   type="radio"
@@ -704,7 +810,7 @@ export function RikoApp() {
             </div>
 
             <div>
-              <label htmlFor="new-node-name" className="block text-gray-600">
+              <label htmlFor="new-node-name" className="block text-slate-600">
                 名前
               </label>
               <input
@@ -713,12 +819,12 @@ export function RikoApp() {
                 required
                 value={newNodeName}
                 onChange={(e) => setNewNodeName(e.target.value)}
-                className="w-full border border-gray-300 px-1.5 py-1 text-xs"
+                className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
               />
             </div>
 
             <div>
-              <label htmlFor="new-node-due" className="block text-gray-600">
+              <label htmlFor="new-node-due" className="block text-slate-600">
                 個別期限 (任意・未設定時は「{addNodeInheritedDue.sourceName}」の{" "}
                 {addNodeInheritedDue.dueDate} を継承)
               </label>
@@ -727,12 +833,12 @@ export function RikoApp() {
                 type="date"
                 value={newNodeDueDate}
                 onChange={(e) => setNewNodeDueDate(e.target.value)}
-                className="w-full border border-gray-300 px-1.5 py-1 text-xs"
+                className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
               />
             </div>
 
             <div>
-              <label htmlFor="new-node-desc" className="block text-gray-600">
+              <label htmlFor="new-node-desc" className="block text-slate-600">
                 追加説明
               </label>
               <textarea
@@ -740,21 +846,21 @@ export function RikoApp() {
                 rows={2}
                 value={newNodeAdditionalDesc}
                 onChange={(e) => setNewNodeAdditionalDesc(e.target.value)}
-                className="w-full border border-gray-300 px-1.5 py-1 text-xs"
+                className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
               />
             </div>
 
             <div>
-              <span className="block text-gray-600">
+              <span className="block text-slate-600">
                 {addNodeModal.type === "team" ? "責任者" : "メンバー"}
               </span>
-              <div className="max-h-32 overflow-y-auto border border-gray-300 p-1 space-y-0.5">
+              <div className="max-h-32 overflow-y-auto rounded border border-slate-300 p-1 space-y-0.5">
                 {users.map((u) => {
                   const checked = newNodeAssignedIds.includes(u.id);
                   return (
                     <label
                       key={u.id}
-                      className="flex items-center gap-1.5 px-1 py-0.5 hover:bg-gray-100 cursor-pointer"
+                      className="flex items-center gap-1.5 px-1 py-0.5 hover:bg-slate-100 cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -770,7 +876,7 @@ export function RikoApp() {
                         }}
                       />
                       <span>{u.name}</span>
-                      <span className="text-gray-500">({u.department})</span>
+                      <span className="text-slate-500">({u.department})</span>
                     </label>
                   );
                 })}
@@ -787,13 +893,13 @@ export function RikoApp() {
                     type: "member",
                   })
                 }
-                className="border border-gray-300 bg-white px-2 py-1"
+                className="rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-100"
               >
                 キャンセル
               </button>
               <button
                 type="submit"
-                className="bg-gray-900 px-2 py-1 font-bold text-white"
+                className="rounded border border-indigo-300 bg-indigo-100 px-3 py-1 font-bold text-indigo-950 hover:bg-indigo-200"
               >
                 追加
               </button>
@@ -808,17 +914,17 @@ export function RikoApp() {
         aria-labelledby="new-task-modal-title"
         onClose={() => setShowNewTaskModal(false)}
         {...({ closedby: "any" } as Record<string, string>)}
-        className="m-auto w-full max-w-md border border-gray-400 bg-white p-3 text-gray-900 text-xs backdrop:bg-black/30"
+        className="m-auto w-full max-w-md rounded-lg border border-slate-300 bg-white p-3 text-slate-900 text-xs backdrop:bg-black/30"
       >
         <div className="space-y-2">
-          <div className="flex items-center justify-between border-b border-gray-200 pb-1">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-1">
             <h2 id="new-task-modal-title" className="font-bold">
               新規案件作成
             </h2>
             <button
               type="button"
               onClick={() => setShowNewTaskModal(false)}
-              className="text-gray-500 hover:text-gray-900"
+              className="text-slate-500 hover:text-slate-900"
             >
               ✕
             </button>
@@ -826,7 +932,7 @@ export function RikoApp() {
 
           <form onSubmit={handleCreateTask} className="space-y-2">
             <div>
-              <label htmlFor="new-task-title" className="block text-gray-600">
+              <label htmlFor="new-task-title" className="block text-slate-600">
                 タイトル
               </label>
               <input
@@ -835,12 +941,12 @@ export function RikoApp() {
                 required
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
-                className="w-full border border-gray-300 px-1.5 py-1 text-xs"
+                className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
               />
             </div>
 
             <div>
-              <label htmlFor="new-task-desc" className="block text-gray-600">
+              <label htmlFor="new-task-desc" className="block text-slate-600">
                 詳細
               </label>
               <textarea
@@ -848,13 +954,13 @@ export function RikoApp() {
                 rows={2}
                 value={newTaskDesc}
                 onChange={(e) => setNewTaskDesc(e.target.value)}
-                className="w-full border border-gray-300 px-1.5 py-1 text-xs"
+                className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor="new-task-due" className="block text-gray-600">
+                <label htmlFor="new-task-due" className="block text-slate-600">
                   期限
                 </label>
                 <input
@@ -862,13 +968,13 @@ export function RikoApp() {
                   type="date"
                   value={newTaskDue}
                   onChange={(e) => setNewTaskDue(e.target.value)}
-                  className="w-full border border-gray-300 px-1.5 py-1 text-xs"
+                  className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
                 />
               </div>
               <div>
                 <label
                   htmlFor="new-task-template"
-                  className="block text-gray-600"
+                  className="block text-slate-600"
                 >
                   初期ツリー構成
                 </label>
@@ -876,7 +982,7 @@ export function RikoApp() {
                   id="new-task-template"
                   value={newTaskTemplateId}
                   onChange={(e) => setNewTaskTemplateId(e.target.value)}
-                  className="w-full border border-gray-300 bg-white px-1.5 py-1 text-xs"
+                  className="w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
                 >
                   {tasks.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -892,13 +998,13 @@ export function RikoApp() {
               <button
                 type="button"
                 onClick={() => setShowNewTaskModal(false)}
-                className="border border-gray-300 bg-white px-2 py-1"
+                className="rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-100"
               >
                 キャンセル
               </button>
               <button
                 type="submit"
-                className="bg-gray-900 px-2 py-1 font-bold text-white"
+                className="rounded border border-indigo-300 bg-indigo-100 px-3 py-1 font-bold text-indigo-950 hover:bg-indigo-200"
               >
                 作成
               </button>

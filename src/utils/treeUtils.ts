@@ -307,6 +307,60 @@ export function cloneTreeStructure(
 }
 
 /**
+ * 今日の日付を YYYY-MM-DD 形式で取得する
+ */
+export function getTodayDateString(): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
+ * 指定された期限日が期限超過かどうかを判定する（YYYY-MM-DD 文字列比較）
+ */
+export function isDueDateOverdue(
+  dueDate: string | undefined,
+  today = getTodayDateString(),
+): boolean {
+  if (!dueDate) return false;
+  return dueDate < today;
+}
+
+/**
+ * ノード自身またはその配下（子孫）に指定ユーザーが割り当てられているかを判定する
+ */
+export function isNodeRelatedToUser(node: RikoNode, userId: string): boolean {
+  if (node.assignedUserIds.includes(userId)) {
+    return true;
+  }
+  return node.children.some((child) => isNodeRelatedToUser(child, userId));
+}
+
+/**
+ * 指定ユーザーと無関係な（自身にも子孫にも自分が含まれない）折りたたみ可能ノードのID一覧を取得する
+ */
+export function getUnrelatedCollapsibleNodeIds(
+  nodes: RikoNode[],
+  userId: string,
+): string[] {
+  const ids: string[] = [];
+  const traverse = (list: RikoNode[]) => {
+    for (const node of list) {
+      if (node.children.length > 0) {
+        if (!isNodeRelatedToUser(node, userId)) {
+          ids.push(node.id);
+        }
+        traverse(node.children);
+      }
+    }
+  };
+  traverse(nodes);
+  return ids;
+}
+
+/**
  * 子要素を持つすべてのノードのIDを収集する（全折りたたみ用）
  */
 export function getAllCollapsibleNodeIds(nodes: RikoNode[]): string[] {
