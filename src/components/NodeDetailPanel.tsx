@@ -458,7 +458,48 @@ export function NodeDetailPanel({
         </div>
       </form>
 
-      {/* Section 4: Memos */}
+      {/* Section 4: Team Children Status List */}
+      {isTeam && node.children.length > 0 && (
+        <div className="space-y-1.5 border-t border-slate-200 pt-2">
+          <span className="font-bold text-slate-900 block">
+            配下の子要素 ({node.children.filter((c) => c.approval.isOk).length}/
+            {node.children.length} 完了)
+          </span>
+          <ul className="space-y-1">
+            {node.children.map((child) => {
+              const childDue = child.dueDate || effectiveDue.dueDate;
+              const childOverdue =
+                !child.approval.isOk && isDueDateOverdue(childDue);
+              return (
+                <li key={child.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectNode(child.id)}
+                    className={`w-full flex items-center justify-between rounded border px-2 py-1 text-left transition-colors ${
+                      child.approval.isOk
+                        ? "border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-950"
+                        : childOverdue
+                          ? "border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-950"
+                          : "border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800"
+                    }`}
+                  >
+                    <span className="font-medium truncate">{child.name}</span>
+                    <span className="text-[11px] font-bold shrink-0 ml-2">
+                      {child.approval.isOk
+                        ? "対応完了"
+                        : childOverdue
+                          ? "期限超過"
+                          : "未完了"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {/* Section 5: Memos */}
       <div className="space-y-1.5 border-t border-slate-200 pt-2">
         <span className="font-bold text-slate-900">
           メモ ({node.memos.length})

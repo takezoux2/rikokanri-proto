@@ -25,7 +25,6 @@ interface PerformerViewProps {
   onExpandAll: () => void;
   onResetCollapseToRelated: () => void;
   onApproveNode: (nodeId: string, actingUserId: string) => void;
-  onQuickApprove: (node: RikoNode) => void;
   onUnapproveNode: (nodeId: string) => void;
   onAddMemo: (nodeId: string, authorId: string, content: string) => void;
   onDeleteMemo: (nodeId: string, memoId: string) => void;
@@ -46,7 +45,6 @@ export function PerformerView({
   onExpandAll,
   onResetCollapseToRelated,
   onApproveNode,
-  onQuickApprove,
   onUnapproveNode,
   onAddMemo,
   onDeleteMemo,
@@ -261,15 +259,12 @@ export function PerformerView({
                   key={rootNode.id}
                   node={rootNode}
                   inheritedDueDate={currentTask.dueDate}
-                  usersMap={usersMap}
                   selectedNodeId={selectedNodeId}
                   currentUserId={currentUserId}
                   collapsedIds={collapsedIds}
                   mode="performer"
                   onSelectNode={onSelectNode}
                   onToggleCollapse={onToggleCollapse}
-                  onQuickApprove={onQuickApprove}
-                  onQuickUnapprove={onUnapproveNode}
                 />
               ))}
             </ul>

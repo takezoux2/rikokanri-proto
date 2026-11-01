@@ -27,7 +27,6 @@ interface AdminViewProps {
     dueDate?: string,
   ) => void;
   onApproveNode: (nodeId: string, actingUserId: string) => void;
-  onQuickApprove: (node: RikoNode) => void;
   onUnapproveNode: (nodeId: string) => void;
   onAddUserToNode: (nodeId: string, userId: string) => void;
   onRemoveUserFromNode: (nodeId: string, userId: string) => void;
@@ -58,7 +57,6 @@ export function AdminView({
   onSaveTaskMeta,
   onUpdateNodeMeta,
   onApproveNode,
-  onQuickApprove,
   onUnapproveNode,
   onAddUserToNode,
   onRemoveUserFromNode,
@@ -261,16 +259,12 @@ export function AdminView({
                   key={rootNode.id}
                   node={rootNode}
                   inheritedDueDate={currentTask.dueDate}
-                  usersMap={usersMap}
                   selectedNodeId={selectedNodeId}
                   currentUserId={currentUserId}
                   collapsedIds={collapsedIds}
                   mode="admin"
                   onSelectNode={onSelectNode}
                   onToggleCollapse={onToggleCollapse}
-                  onQuickApprove={onQuickApprove}
-                  onQuickUnapprove={onUnapproveNode}
-                  onOpenAddChildModal={onOpenAddChildModal}
                 />
               ))}
             </ul>

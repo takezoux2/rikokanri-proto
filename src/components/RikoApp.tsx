@@ -419,15 +419,6 @@ export function RikoApp() {
     );
   };
 
-  const handleQuickApprove = (node: RikoNode) => {
-    if (node.assignedUserIds.length === 0) return;
-    const actingId = node.assignedUserIds.includes(currentUserId)
-      ? currentUserId
-      : node.assignedUserIds[0];
-    handleApproveNode(node.id, actingId);
-    setSelectedNodeId(node.id);
-  };
-
   const handleUnapproveNode = (nodeId: string) => {
     updateCurrentTaskNodes((nodes) =>
       updateNodeInTree(nodes, nodeId, (node) => ({
@@ -702,7 +693,6 @@ export function RikoApp() {
             onExpandAll={() => setPerformerCollapsedIds(new Set())}
             onResetCollapseToRelated={handleResetPerformerCollapseToRelated}
             onApproveNode={handleApproveNode}
-            onQuickApprove={handleQuickApprove}
             onUnapproveNode={handleUnapproveNode}
             onAddMemo={handleAddMemo}
             onDeleteMemo={handleDeleteMemo}
@@ -736,7 +726,6 @@ export function RikoApp() {
             onSaveTaskMeta={handleSaveTaskMeta}
             onUpdateNodeMeta={handleUpdateNodeMeta}
             onApproveNode={handleApproveNode}
-            onQuickApprove={handleQuickApprove}
             onUnapproveNode={handleUnapproveNode}
             onAddUserToNode={handleAddUserToNode}
             onRemoveUserFromNode={handleRemoveUserFromNode}
